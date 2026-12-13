@@ -29,7 +29,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('startup notification opens settings and can be dismissed',
+  testWidgets('startup update dialog opens settings or can be dismissed',
       (tester) async {
     final controller = AppUpdateController(
         service: _Service(),
@@ -38,18 +38,43 @@ void main() {
         exitForInstall: () async {});
     addTearDown(controller.dispose);
     var opened = false;
+    Widget banner() => FluentApp(
+        home: ScaffoldPage(
+            content: AppUpdateBanner(
+                controller: controller, onOpenSettings: () => opened = true)));
+
+    await tester.pumpWidget(banner());
+    await controller.checkOnStartup();
+    await tester.pumpAndSettle();
+    expect(find.byType(ContentDialog), findsOneWidget);
+    expect(find.text('更新说明'), findsOneWidget);
+
+    await tester.tap(find.text('稍后提醒'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ContentDialog), findsNothing);
+    expect(opened, isFalse);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    final secondController = AppUpdateController(
+        service: _Service(),
+        windows: true,
+        versionLoader: () async => '2.1.1',
+        exitForInstall: () async {});
+    addTearDown(secondController.dispose);
     await tester.pumpWidget(FluentApp(
         home: ScaffoldPage(
             content: AppUpdateBanner(
-                controller: controller, onOpenSettings: () => opened = true))));
-    await controller.checkOnStartup();
+                controller: secondController,
+                onOpenSettings: () => opened = true))));
+    await secondController.checkOnStartup();
     await tester.pumpAndSettle();
+    expect(find.byType(ContentDialog), findsOneWidget);
     await tester.tap(find.text('查看更新'));
-    expect(opened, isTrue);
-    final bar = tester.widget<InfoBar>(find.byType(InfoBar));
-    bar.onClose!();
     await tester.pumpAndSettle();
-    expect(find.text('查看更新'), findsNothing);
+    expect(opened, isTrue);
+    expect(find.byType(ContentDialog), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 }
 

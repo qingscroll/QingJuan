@@ -53,7 +53,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(updateService.checks, 1);
     expect(updates.status, UpdateStatus.available, reason: updates.error);
-    expect(find.text('青卷 2.2.0 已发布'), findsOneWidget);
+    expect(find.byType(ContentDialog), findsOneWidget);
+    expect(find.text('青卷有新版本 2.2.0'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
