@@ -538,6 +538,12 @@ class _QingJuanAppState extends State<QingJuanApp> {
                   if (widget.updates case final updates?)
                     AppUpdateBanner(
                         controller: updates,
+                        dialogContext: () => (Platform.isAndroid
+                                ? _rootNavigatorKey
+                                : _navigatorKey)
+                            .currentState
+                            ?.overlay
+                            ?.context,
                         onOpenSettings: () =>
                             widget.appState.selectSection(AppSection.settings)),
                   Expanded(child: child ?? const SizedBox.shrink()),

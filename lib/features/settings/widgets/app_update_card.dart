@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:fluent_ui/fluent_ui.dart';
 
+import '../../../core/updates/app_release.dart';
 import '../../../core/updates/app_update_controller.dart';
 import 'settings_section_card.dart';
 
@@ -120,29 +123,83 @@ class AppUpdateCard extends StatelessWidget {
 
 class AppUpdateBanner extends StatefulWidget {
   const AppUpdateBanner(
-      {required this.controller, required this.onOpenSettings, super.key});
+      {required this.controller,
+      required this.onOpenSettings,
+      this.dialogContext,
+      super.key});
   final AppUpdateController controller;
   final VoidCallback onOpenSettings;
+  final BuildContext? Function()? dialogContext;
   @override
   State<AppUpdateBanner> createState() => _AppUpdateBannerState();
 }
 
 class _AppUpdateBannerState extends State<AppUpdateBanner> {
+  String? _shownVersion;
   bool _dismissed = false;
+
+  void _showUpdateDialog(AppRelease release) {
+    if (!mounted || _dismissed || _shownVersion == release.version.toString()) {
+      return;
+    }
+    _shownVersion = release.version.toString();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _dismissed) return;
+      final dialogContext = widget.dialogContext?.call() ?? context;
+      if (!mounted) return;
+      unawaited(showDialog<void>(
+        context: dialogContext,
+        barrierDismissible: false,
+        builder: (dialogContext) => ContentDialog(
+          title: Text('青卷有新版本 ${release.version}'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              const Text('新版本已发布，可前往设置查看更新内容并下载安装。'),
+              if (release.notes.trim().isNotEmpty) ...<Widget>[
+                const SizedBox(height: 16),
+                Text('更新说明',
+                    style: FluentTheme.of(dialogContext).typography.bodyStrong),
+                const SizedBox(height: 6),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 220),
+                  child: SingleChildScrollView(
+                    child: SelectableText(release.notes),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          actions: <Widget>[
+            Button(
+              onPressed: () {
+                _dismissed = true;
+                Navigator.pop(dialogContext);
+              },
+              child: const Text('稍后提醒'),
+            ),
+            FilledButton(
+              onPressed: () {
+                _dismissed = true;
+                Navigator.pop(dialogContext);
+                widget.onOpenSettings();
+              },
+              child: const Text('查看更新'),
+            ),
+          ],
+        ),
+      ));
+    });
+  }
+
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
-      animation: widget.controller,
-      builder: (context, _) {
-        final release = widget.controller.release;
-        if (_dismissed || release == null) return const SizedBox.shrink();
-        return SafeArea(
-            bottom: false,
-            child: InfoBar(
-                title: Text('青卷 ${release.version} 已发布'),
-                content: const Text('可在设置中查看并更新。'),
-                action: Button(
-                    onPressed: widget.onOpenSettings,
-                    child: const Text('查看更新')),
-                onClose: () => setState(() => _dismissed = true)));
-      });
+        animation: widget.controller,
+        builder: (context, _) {
+          final release = widget.controller.release;
+          if (release != null) _showUpdateDialog(release);
+          return const SizedBox.shrink();
+        },
+      );
 }
